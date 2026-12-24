@@ -7,7 +7,6 @@ import sys
 
 from l2tdevtools.helpers import project
 from l2tdevtools.review_helpers import git
-from l2tdevtools.review_helpers import github
 from l2tdevtools.review_helpers import pylint
 
 
@@ -41,7 +40,6 @@ class ReviewHelper:
         self._feature_branch = feature_branch
         self._git_helper = None
         self._git_repo_url = None
-        self._github_helper = None
         self._github_organization = None
         self._github_origin = github_origin
         self._fork_feature_branch = None
@@ -171,10 +169,6 @@ class ReviewHelper:
         )
 
         self._git_helper = git.GitHelper(self._git_repo_url)
-
-        self._github_helper = github.GitHubHelper(
-            self._github_organization, self._project_name
-        )
 
         return True
 
