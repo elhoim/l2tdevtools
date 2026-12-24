@@ -219,6 +219,18 @@ class RPMSpecFileGenerator:
             if not configuration["vendor"]:
                 configuration["vendor"] = setup_cfg_metadata.get("maintainer", None)
 
+        # Note that the version in PKG-INFO matches that of the source package filename,
+        # where __version__ can be formatted differently, for example "2026.02.25"
+        # instead of "2026.2.25".
+        if not configuration["version"]:
+            for version_file in glob.glob(os.path.join(source_directory, "PKG-INFO")):
+                with open(version_file, "r", encoding="utf8") as file_object:
+                    for line in file_object:
+                        if line.startswith("Version: "):
+                            version = line.strip().rsplit(":", maxsplit=1)[-1]
+                            configuration["version"] = version.strip()
+                            break
+
         if not configuration["version"]:
             for version_file in glob.glob(
                 os.path.join(source_directory, "**", "__init__.py")
@@ -232,15 +244,6 @@ class RPMSpecFileGenerator:
                             # pytz sets __version__ to VERSION
                             if version != "VERSION":
                                 configuration["version"] = version
-                            break
-
-        if not configuration["version"]:
-            for version_file in glob.glob(os.path.join(source_directory, "PKG-INFO")):
-                with open(version_file, "r", encoding="utf8") as file_object:
-                    for line in file_object:
-                        if line.startswith("Version: "):
-                            version = line.strip().rsplit(":", maxsplit=1)[-1]
-                            configuration["version"] = version.strip()
                             break
 
         if rpm_build_dependencies:
