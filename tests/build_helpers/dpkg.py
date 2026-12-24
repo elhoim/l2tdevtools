@@ -2,12 +2,15 @@
 """Tests for the helper for building projects from source."""
 
 import os
+import platform
+import shutil
 import unittest
 
 from l2tdevtools import projects
 from l2tdevtools.build_helpers import dpkg
 
 from tests import test_lib
+from tests.build_helpers import test_lib as build_helpers_test_lib
 
 
 class DPKGBuildHelperTest(test_lib.BaseTestCase):
@@ -105,8 +108,69 @@ class PybuildDPKGBuildHelperTest(test_lib.BaseTestCase):
 class PybuildSourceDPKGBuildHelperTest(test_lib.BaseTestCase):
     """Tests for the helper to build source dpkg packages (.deb)."""
 
+    _TEST_PROJECT_NAME = "dfdatetime"
+    _TEST_PROJECT_VERSION = "20190517"
+
     # TODO: add tests for _GetFilenameSafeProjectInformation
-    # TODO: add tests for Build
+
+    def _RunBuild(self, debuild_exit_code):
+        """Runs Build with a debuild script that only returns an exit code.
+
+        Args:
+          debuild_exit_code (int): exit code of the debuild script.
+
+        Returns:
+          bool: result of Build.
+        """
+        project_definition = projects.ProjectDefinition(self._TEST_PROJECT_NAME)
+
+        l2tdevtools_path = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
+
+        test_build_helper = dpkg.PybuildSourceDPKGBuildHelper(
+            project_definition, l2tdevtools_path, {}
+        )
+
+        source_helper_object = build_helpers_test_lib.TestSourceHelper(
+            self._TEST_PROJECT_NAME, project_definition, self._TEST_PROJECT_VERSION
+        )
+
+        test_path = self._GetTestFilePath(
+            [source_helper_object.GetSourcePackageFilename()]
+        )
+        self._SkipIfPathNotExists(test_path)
+
+        environment_path = os.environ.get("PATH", "")
+
+        with test_lib.TempDirectory() as temp_directory:
+            shutil.copy(test_path, temp_directory)
+
+            bin_directory = os.path.join(temp_directory, "bin")
+            os.mkdir(bin_directory)
+
+            debuild_path = os.path.join(bin_directory, "debuild")
+            with open(debuild_path, "w", encoding="utf-8") as file_object:
+                file_object.write(f"#!/bin/sh\nexit {debuild_exit_code:d}\n")
+            os.chmod(debuild_path, 0o755)
+
+            current_working_directory = os.getcwd()
+            os.chdir(temp_directory)
+            os.environ["PATH"] = os.pathsep.join([bin_directory, environment_path])
+
+            try:
+                source_helper_object.Create()
+                return test_build_helper.Build(source_helper_object)
+            finally:
+                os.environ["PATH"] = environment_path
+                os.chdir(current_working_directory)
+
+    @unittest.skipIf(platform.system() == "Windows", "requires a POSIX shell")
+    def testBuild(self):
+        """Tests the Build function."""
+        self.assertTrue(self._RunBuild(0))
+        self.assertFalse(self._RunBuild(1))
+
     # TODO: add tests for CheckBuildRequired
     # TODO: add tests for Clean
 
