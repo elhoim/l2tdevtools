@@ -243,6 +243,12 @@ class RPMSpecFileGenerator:
                             configuration["version"] = version.strip()
                             break
 
+        if self._HasConsoleScripts(source_directory):
+            has_tools_package = True
+
+        if project_definition.rpm_skip_tools:
+            has_tools_package = False
+
         if rpm_build_dependencies:
             build_requires = rpm_build_dependencies
         else:
@@ -299,8 +305,7 @@ class RPMSpecFileGenerator:
         if has_tools_package:
             self._WriteToolsPackageFiles(output_file_object)
 
-        # TODO make this more generic.
-        if project_name in ("chardet", "dtfabric", "pbr"):
+        if project_definition.rpm_skip_tools:
             output_file_object.write(("%exclude %{_bindir}/*\n\n"))
 
         self._WriteChangeLog(output_file_object, configuration["version"])
@@ -374,6 +379,27 @@ class RPMSpecFileGenerator:
                 break
 
         return license_file_definition
+
+    def _HasConsoleScripts(self, source_directory):
+        """Determines if the source package metadata defines console scripts.
+
+        Args:
+          source_directory (str): path of the source directory.
+
+        Returns:
+          bool: True if the entry points in the source package metadata define
+              console scripts.
+        """
+        for path_segments in (("*.egg-info",), ("*", "*.egg-info")):
+            for entry_points_file in glob.glob(
+                os.path.join(source_directory, *path_segments, "entry_points.txt")
+            ):
+                with open(entry_points_file, "r", encoding="utf8") as file_object:
+                    for line in file_object:
+                        if line.strip() == "[console_scripts]":
+                            return True
+
+        return False
 
     def _SplitRequires(self, requires):
         """Splits a spec file requires statement.

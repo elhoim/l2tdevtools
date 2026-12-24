@@ -91,6 +91,10 @@ class ProjectDefinitionReaderTest(test_lib.BaseTestCase):
             "https://github.com/ForensicArtifacts/artifacts/releases"
         )
         self.assertEqual(project_definition.download_url, expected_download_url)
+        self.assertFalse(project_definition.rpm_skip_tools)
+
+        project_definition = project_definitions["dtfabric"]
+        self.assertTrue(project_definition.rpm_skip_tools)
 
 
 if __name__ == "__main__":
