@@ -100,8 +100,12 @@ class BuildHelper:
         """
         return True
 
-    def CheckProjectConfiguration(self):
+    # pylint: disable=unused-argument
+    def CheckProjectConfiguration(self, source_helper_object):
         """Checks if the project configuration is correct.
+
+        Args:
+          source_helper_object (SourceHelper): source helper.
 
         Returns:
           bool: True if the project configuration is correct, False otherwise.
