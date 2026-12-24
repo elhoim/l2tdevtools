@@ -231,7 +231,12 @@ class ProjectBuilder:
             logging.warning("Missing build helper.")
             return False
 
-        return build_helper_object.CheckProjectConfiguration()
+        source_helper_object = self._source_helpers.get(project_definition.name, None)
+        if not source_helper_object:
+            logging.warning("Missing source helper.")
+            return False
+
+        return build_helper_object.CheckProjectConfiguration(source_helper_object)
 
     def Download(self, project_definition):
         """Downloads the source package of a project.
