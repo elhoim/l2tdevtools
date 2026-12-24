@@ -1200,6 +1200,7 @@ class PybuildSourceDPKGBuildHelper(PybuildDPKGBuildHelperBase):
                 f'Failed to run: "(cd {source_directory:s} && {command:s})" with '
                 f"exit code {exit_code:d}"
             )
+            return False
 
         if not self._BuildFinalize(
             source_directory,
