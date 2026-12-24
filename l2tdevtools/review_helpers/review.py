@@ -137,15 +137,19 @@ class ReviewHelper:
         Returns:
           bool: True if the helper initialization was successful.
         """
-        project_path = os.path.abspath(self._project_path)
+        self._project_path = os.path.abspath(self._project_path)
 
-        self._project_helper = project.ProjectHelper(project_path)
+        self._project_helper = project.ProjectHelper(self._project_path)
 
         self._project_name = self._project_helper.project_name
         if not self._project_name:
             command_title = self._command.title()
             print(f"{command_title:s} aborted - unable to determine project name.")
             return False
+
+        # The project definition file and the git, pylint and test commands are relative
+        # to the project path.
+        os.chdir(self._project_path)
 
         project_definition = self._project_helper.ReadDefinitionFile()
 
