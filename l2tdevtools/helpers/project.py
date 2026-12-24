@@ -116,7 +116,7 @@ class ProjectHelper(cli.CLIHelper):
             with open(path, "rb") as file_object:
                 file_contents = file_object.read()
 
-        except IOError as exception:
+        except OSError as exception:
             logging.error(f"Unable to read file with error: {exception!s}")
             return None
 
