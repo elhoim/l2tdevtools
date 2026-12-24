@@ -18,10 +18,12 @@ from l2tdevtools.dependency_writers import gitignore
 from l2tdevtools.dependency_writers import github_actions
 from l2tdevtools.dependency_writers import jenkins_scripts
 from l2tdevtools.dependency_writers import linux_scripts
+from l2tdevtools.dependency_writers import manifest
 from l2tdevtools.dependency_writers import pylint_rc
 from l2tdevtools.dependency_writers import pyproject
 from l2tdevtools.dependency_writers import sphinx_docs
 from l2tdevtools.dependency_writers import tox_ini
+from l2tdevtools.dependency_writers import update_release
 
 
 def Main():
@@ -66,10 +68,13 @@ def Main():
         jenkins_scripts.LinuxRunEndToEndTestsScriptWriter,
         jenkins_scripts.RunPython3EndToEndTestsScriptWriter,
         linux_scripts.UbuntuInstallationScriptWriter,
+        manifest.ManifestTestDataWriter,
+        manifest.ManifestWriter,
         sphinx_docs.ReadthedocsConfigurationWriter,
         sphinx_docs.SphinxBuildConfigurationWriter,
         sphinx_docs.SphinxBuildRequirementsWriter,
         tox_ini.ToxIniWriter,
+        update_release.UpdateReleaseScriptWriter,
     ):
         if not os.path.exists(writer_class.PATH):
             continue
