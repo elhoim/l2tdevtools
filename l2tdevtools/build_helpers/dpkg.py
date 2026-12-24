@@ -61,6 +61,8 @@ class DPKGBuildHelper(interface.BuildHelper):
         "zlib": "zlib1g-dev",
     }
 
+    _CHANGELOG_VERSION_REGEX = re.compile(r"^\S+ \(([^()\s]+)\)")
+
     def __init__(self, project_definition, l2tdevtools_path, dependency_definitions):
         """Initializes a build helper.
 
@@ -115,7 +117,7 @@ class DPKGBuildHelper(interface.BuildHelper):
                 logging.error(f'Running: "{command:s}" failed.')
                 return False
 
-        return True
+        return self._CheckChangelogVersion(source_directory, project_version)
 
     def _BuildFinalize(
         self,
@@ -152,6 +154,48 @@ class DPKGBuildHelper(interface.BuildHelper):
             if exit_code != 0:
                 logging.error(f'Running: "{command:s}" failed.')
                 return False
+
+        return True
+
+    def _CheckChangelogVersion(self, source_directory, project_version):
+        """Checks if the version in the dpkg changelog matches the project version.
+
+        Args:
+          source_directory (str): name of the source directory.
+          project_version (str): version of the project.
+
+        Returns:
+          bool: True if the upstream version of the most recent changelog entry
+              matches the project version, False otherwise.
+        """
+        changelog_path = os.path.join(source_directory, "debian", "changelog")
+        if not os.path.exists(changelog_path):
+            logging.error(f"Missing dpkg changelog: {changelog_path:s}")
+            return False
+
+        with open(changelog_path, encoding="utf-8") as file_object:
+            changelog_entry = file_object.readline().strip()
+
+        match = self._CHANGELOG_VERSION_REGEX.match(changelog_entry)
+        if not match:
+            logging.error(
+                f"Unable to determine version in dpkg changelog: {changelog_path:s}"
+            )
+            return False
+
+        # A dpkg version is formatted as: [epoch:]upstream_version[-revision]
+        changelog_version = match.group(1)
+        _, _, upstream_version = changelog_version.rpartition(":")
+        if "-" in upstream_version:
+            upstream_version, _, _ = upstream_version.rpartition("-")
+
+        if upstream_version != project_version:
+            logging.error(
+                f"Version: {changelog_version:s} in dpkg changelog: "
+                f"{changelog_path:s} does not match project version: "
+                f"{project_version!s}"
+            )
+            return False
 
         return True
 
