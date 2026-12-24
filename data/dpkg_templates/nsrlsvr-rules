@@ -14,6 +14,8 @@ override_dh_auto_build:
 .PHONY: override_dh_auto_install
 override_dh_auto_install:
 	make DESTDIR=${{PWD}}/debian/nsrlsvr-server install
+	# Rewrite the shebang since /usr/bin/python is not available by default.
+	sed -i '1s|^#!.*|#!/usr/bin/python3|' debian/nsrlsvr-server/usr/bin/nsrlupdate
 
 .PHONY: override_dh_auto_test
 override_dh_auto_test:
