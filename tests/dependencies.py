@@ -82,7 +82,7 @@ class DependencyHelperTest(test_lib.BaseTestCase):
         self.assertIsNotNone(dependency_helper)
 
         dependencies_file = self._GetTestFilePath(["bogus.ini"])
-        with self.assertRaises(IOError):
+        with self.assertRaises(OSError):
             dependencies.DependencyHelper(dependencies_file=dependencies_file)
 
     def testCheckPythonModule(self):
