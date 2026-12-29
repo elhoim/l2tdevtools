@@ -50,6 +50,8 @@ class ProjectDefinition:
       rpm_build_dependencies (list[str]): rpm build dependencies.
       rpm_dependencies (list[str]): rpm dependencies.
       rpm_name (str): RPM package name.
+      rpm_skip_tools (bool): True if the tools (or scripts) of the project should
+          not be packaged in the RPM.
       rpm_template_spec (str): name of the rpm spec file.
       setup_name (str): project name used by setup.py or pyproject.toml.
       srpm_name (str): source RPM package name.
@@ -99,6 +101,7 @@ class ProjectDefinition:
         self.rpm_build_dependencies = None
         self.rpm_dependencies = None
         self.rpm_name = None
+        self.rpm_skip_tools = False
         self.rpm_template_spec = None
         self.setup_name = None
         self.srpm_name = None
@@ -306,6 +309,9 @@ class ProjectDefinitionReader:
             )
             project_definition.rpm_name = self._GetConfigValue(
                 config_parser, section_name, "rpm_name"
+            )
+            project_definition.rpm_skip_tools = self._GetConfigValue(
+                config_parser, section_name, "rpm_skip_tools"
             )
             project_definition.rpm_template_spec = self._GetConfigValue(
                 config_parser, section_name, "rpm_template_spec"
