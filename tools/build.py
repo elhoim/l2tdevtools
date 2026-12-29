@@ -27,6 +27,7 @@ class ProjectBuilder:
     """Class that helps in building projects.
 
     Attributes:
+      new_builds (set[str]): names of the projects that were newly built.
       project_definitions (dict[str, ProjectDefinition]): project definitions.
     """
 
@@ -49,6 +50,7 @@ class ProjectBuilder:
         self._l2tdevtools_path = l2tdevtools_path
         self._source_helpers = {}
 
+        self.new_builds = set()
         self.project_definitions = {}
 
     def _BuildProject(self, build_helper_object, source_helper_object, distribution):
@@ -69,7 +71,11 @@ class ProjectBuilder:
 
         build_helper_object.Clean(source_helper_object)
 
-        if not build_required or build_helper_object.Build(source_helper_object):
+        if not build_required:
+            return True
+
+        if build_helper_object.Build(source_helper_object):
+            self.new_builds.add(source_helper_object.project_name)
             return True
 
         if not os.path.exists(build_helper_object.LOG_FILENAME):
@@ -147,6 +153,7 @@ class ProjectBuilder:
             if not self._BuildProject(
                 build_helper_object, source_helper_object, distribution
             ):
+                self.new_builds.discard(project_definition.name)
                 return False
 
         if os.path.exists(build_helper_object.LOG_FILENAME):
@@ -273,6 +280,19 @@ class ProjectBuilder:
         self._source_helpers[project_definition.name] = source_helper_object
 
         return True
+
+    def GetDefinedProjectNames(self, project_names):
+        """Retrieves project names as they are defined, ignoring case.
+
+        Args:
+          project_names (list[str]): names of the projects.
+
+        Returns:
+          list[str]: names of the projects as defined in the project definitions,
+              where names of projects that are not defined are left unchanged.
+        """
+        defined_names = {name.lower(): name for name in self.project_definitions}
+        return [defined_names.get(name.lower(), name) for name in project_names]
 
     def ReadProjectDefinitions(self, path):
         """Reads project definitions.
@@ -448,6 +468,11 @@ def Main():
 
     logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 
+    print(f"Build target: {options.build_target:s}")
+    print(f"Build directory: {options.builds_directory:s}")
+    print(f"Configuration file: {projects_file:s}")
+    print("")
+
     distributions = options.distributions.split(",") or None
 
     if not options.downloads_directory:
@@ -468,6 +493,9 @@ def Main():
         project_names = options.projects.split(",")
 
     project_builder.ReadProjectDefinitions(projects_file)
+
+    if options.projects and not options.preset:
+        project_names = project_builder.GetDefinedProjectNames(project_names)
 
     operating_system = platform.system().lower()
 
@@ -561,6 +589,12 @@ def Main():
 
         finally:
             os.chdir(current_working_directory)
+
+    if project_builder.new_builds:
+        print("")
+        print("New builds:")
+        for name in sorted(project_builder.new_builds):
+            print(f"\t{name:s}")
 
     if undefined_projects:
         print("")
