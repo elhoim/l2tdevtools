@@ -287,16 +287,18 @@ class ProjectBuilder:
                 for definition in project_definition_reader.Read(file_object)
             }
 
-    def ReadProjectsPreset(self, path, preset_name):
-        """Reads a projects preset from the preset file.
+    def ReadProjectsPresets(self, path, preset_names):
+        """Reads projects presets from the preset file.
 
         Args:
           path (str): path of the projects preset file.
-          preset_name (str): name of the preset.
+          preset_names (list[str]): names of the presets.
 
         Returns:
-          list[str]: names of the projects defined by the preset or an empty list
-              if the preset was not defined.
+          list[str]: names of the projects defined by the presets.
+
+        Raises:
+          ValueError: if a preset is not defined.
         """
         preset_definitions = {}
 
@@ -307,7 +309,17 @@ class ProjectBuilder:
                 for preset_definition in definition_reader.Read(file_object)
             }
 
-        return list(self._ExpandPresets(preset_definitions, [preset_name]))
+        project_names = set()
+        for preset_name in preset_names:
+            preset_project_names = self._ExpandPresets(
+                preset_definitions, [preset_name]
+            )
+            if not preset_project_names:
+                raise ValueError(f"Undefined preset: {preset_name:s}")
+
+            project_names.update(preset_project_names)
+
+        return list(project_names)
 
 
 def Main():
@@ -377,14 +389,16 @@ def Main():
     )
     argument_parser.add_argument(
         "--preset",
-        dest="preset",
+        "--presets",
+        dest="presets",
         action="store",
-        metavar="PRESET_NAME",
+        metavar="PRESET_NAME(S)",
         default=None,
         help=(
-            "name of the preset of project names to build. The default is to "
-            "build all project defined in the projects.ini configuration file. "
-            "The presets are defined in the preset.ini configuration file."
+            "comma separated list of names of the presets of project names to "
+            "build. The default is to build all project defined in the "
+            "projects.ini configuration file. The presets are defined in the "
+            "preset.ini configuration file."
         ),
     )
     argument_parser.add_argument(
@@ -421,13 +435,13 @@ def Main():
         l2tdevtools_path = os.path.dirname(l2tdevtools_path)
         config_path = os.path.join(l2tdevtools_path, "data")
 
-    if not options.preset and not options.projects:
+    if not options.presets and not options.projects:
         print("Please define a preset or projects to build.")
         print("")
         return 1
 
     presets_file = os.path.join(config_path, "presets.ini")
-    if options.preset and not os.path.exists(presets_file):
+    if options.presets and not os.path.exists(presets_file):
         print(f"No such config file: {presets_file:s}")
         print("")
         return 1
@@ -457,10 +471,13 @@ def Main():
         options.build_target, l2tdevtools_path, options.downloads_directory
     )
     project_names = []
-    if options.preset:
-        project_names = project_builder.ReadProjectsPreset(presets_file, options.preset)
-        if not project_names:
-            print(f"Undefined preset: {options.preset:s}")
+    if options.presets:
+        try:
+            project_names = project_builder.ReadProjectsPresets(
+                presets_file, options.presets.split(",")
+            )
+        except ValueError as exception:
+            print(f"{exception!s}")
             print("")
             return 1
 
@@ -483,7 +500,7 @@ def Main():
             or operating_system in definition.disabled
             or "all" in definition.disabled
         ):
-            if options.preset:
+            if options.presets:
                 is_disabled = True
             else:
                 # If a project is manually specified ignore the disabled status.
