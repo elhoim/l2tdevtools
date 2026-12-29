@@ -31,6 +31,18 @@ class GitHelper(cli.CLIHelper):
 
         return self._remotes
 
+    def _IsProjectURL(self, url):
+        """Determines if a URL is that of the project git repository.
+
+        Args:
+          url (str): git repository URL, with or without a trailing "/" or ".git".
+
+        Returns:
+          bool: True if the URL is that of the project git repository.
+        """
+        url = url.rstrip("/").removesuffix(".git")
+        return url == self._git_repo_url.removesuffix(".git")
+
     def AddPath(self, path):
         """Adds a specific path to be managed by git.
 
@@ -70,12 +82,7 @@ class GitHelper(cli.CLIHelper):
           bool: True if the git repo has the project origin defined.
         """
         origin_git_repo_url = self.GetRemoteOrigin()
-
-        is_match = origin_git_repo_url == self._git_repo_url
-        if not is_match:
-            is_match = origin_git_repo_url == self._git_repo_url[:-4]
-
-        return is_match
+        return bool(origin_git_repo_url) and self._IsProjectURL(origin_git_repo_url)
 
     def CheckHasProjectUpstream(self):
         """Checks if the git repo has the project remote upstream defined.
@@ -85,7 +92,9 @@ class GitHelper(cli.CLIHelper):
         """
         # Check for remote entries starting with upstream.
         for remote in self._GetRemotes():
-            if remote.startswith(f"upstream\t{self._git_repo_url:s}"):
+            name, _, url = remote.partition("\t")
+            url, _, _ = url.partition(" ")
+            if name == "upstream" and self._IsProjectURL(url):
                 return True
         return False
 
