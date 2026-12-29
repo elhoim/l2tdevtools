@@ -169,6 +169,30 @@ class DPKGBuildHelper(interface.BuildHelper):
         )
         return exit_code == 0
 
+    def _CheckMaintainer(self, source_directory):
+        """Checks if a maintainer is defined when dpkg files need to be generated.
+
+        Args:
+          source_directory (str): name of the source directory.
+
+        Returns:
+          bool: False if the source directory has no dpkg files and the project
+              definition has no maintainer to generate them, True otherwise.
+        """
+        if (
+            self._project_definition.maintainer
+            or self._project_definition.dpkg_template_control
+            or self._GetPackagingFilesPath(source_directory)
+        ):
+            return True
+
+        logging.error(
+            f"Missing maintainer in project definition of: "
+            f"{self._project_definition.name:s} and no dpkg files in: "
+            f"{source_directory:s}"
+        )
+        return False
+
     def _CreateOriginalSourcePackage(
         self, source_package_path, project_name, project_version
     ):
@@ -257,13 +281,12 @@ class DPKGBuildHelper(interface.BuildHelper):
             logging.info(f"Removing: {debian_directory:s}")
             shutil.rmtree(debian_directory, ignore_errors=True)
 
-        dpkg_directory = os.path.join(source_directory, "dpkg")
-
-        if not os.path.exists(dpkg_directory):
-            dpkg_directory = os.path.join(source_directory, "config", "dpkg")
-
-        if os.path.exists(dpkg_directory):
+        dpkg_directory = self._GetPackagingFilesPath(source_directory)
+        if dpkg_directory:
             shutil.copytree(dpkg_directory, debian_directory)
+
+        elif not self._CheckMaintainer(source_directory):
+            return False
 
         else:
             build_configuration = self._DetermineBuildConfiguration(
@@ -329,6 +352,22 @@ class DPKGBuildHelper(interface.BuildHelper):
                 distribution_name = output.strip() or None
 
         return distribution_name
+
+    def _GetPackagingFilesPath(self, source_directory):
+        """Retrieves the path of the dpkg files provided by the project.
+
+        Args:
+          source_directory (str): name of the source directory.
+
+        Returns:
+          str: path of the dpkg files or None if not available.
+        """
+        for path_segments in (("dpkg",), ("config", "dpkg")):
+            path = os.path.join(source_directory, *path_segments)
+            if os.path.exists(path):
+                return path
+
+        return None
 
     def _ReadLSBReleaseConfigurationFile(self, path):
         """Reads a lsb-release configuration (/etc/lsb-release) file.
@@ -540,11 +579,15 @@ class DPKGBuildHelper(interface.BuildHelper):
 
         return missing_packages
 
-    def CheckProjectConfiguration(self):
+    def CheckProjectConfiguration(self, source_helper_object):
         """Checks if the project configuration is correct.
 
         This functions checks if all build dependencies are defined as dpkg build
-        dependencies.
+        dependencies and if a maintainer is defined when the project does not provide
+        dpkg files.
+
+        Args:
+          source_helper_object (SourceHelper): source helper.
 
         Returns:
           bool: True if the project configuration is correct, False otherwise.
@@ -558,6 +601,10 @@ class DPKGBuildHelper(interface.BuildHelper):
                     f"{package_name:s}"
                 )
                 result = False
+
+        source_directory = source_helper_object.GetSourceDirectoryPath()
+        if source_directory and not self._CheckMaintainer(source_directory):
+            result = False
 
         return result
 

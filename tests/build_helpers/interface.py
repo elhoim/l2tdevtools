@@ -28,6 +28,14 @@ class BuildHelperTest(test_lib.BaseTestCase):
         result = build_helper.CheckBuildRequired(None)
         self.assertTrue(result)
 
+    def testCheckProjectConfiguration(self):
+        """Tests the CheckProjectConfiguration function."""
+        project_definition = projects.ProjectDefinition("test")
+        build_helper = interface.BuildHelper(project_definition, "", {})
+
+        result = build_helper.CheckProjectConfiguration(None)
+        self.assertTrue(result)
+
 
 if __name__ == "__main__":
     unittest.main()
