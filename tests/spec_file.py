@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Tests for the RPM spec file generator."""
 
+import os
 import unittest
 
+from l2tdevtools import projects
 from l2tdevtools import spec_file
 
 from tests import test_lib
@@ -12,6 +14,64 @@ class RPMSpecFileGeneratorTest(test_lib.BaseTestCase):
     """Tests for the RPM spec file generator."""
 
     # pylint: disable=protected-access
+
+    def _CreateSourceDirectory(self, path, files):
+        """Creates a source directory.
+
+        Args:
+          path (str): path of the source directory.
+          files (dict[str, str]): contents per path relative to the source directory.
+        """
+        for relative_path, contents in files.items():
+            file_path = os.path.join(path, *relative_path.split("/"))
+            os.makedirs(os.path.dirname(file_path), exist_ok=True)
+            with open(file_path, "w", encoding="utf-8") as file_object:
+                file_object.write(contents)
+
+    def _GenerateSpecFile(self, project_definition, files):
+        """Generates a RPM spec file.
+
+        Args:
+          project_definition (ProjectDefinition): project definition.
+          files (dict[str, str]): contents per path relative to the source directory.
+
+        Returns:
+          list[str]: lines of the RPM spec file.
+        """
+        spec_file_generator = spec_file.RPMSpecFileGenerator("")
+
+        with test_lib.TempDirectory() as temp_directory:
+            source_directory = os.path.join(temp_directory, "source")
+            self._CreateSourceDirectory(source_directory, files)
+
+            output_file = os.path.join(temp_directory, "test.spec")
+            result = spec_file_generator.Generate(
+                project_definition,
+                source_directory,
+                "test-2026.2.25.tar.gz",
+                "test",
+                "2026.2.25",
+                output_file,
+            )
+            self.assertTrue(result)
+
+            with open(output_file, "r", encoding="utf-8") as file_object:
+                return file_object.read().split("\n")
+
+    def _GetProjectDefinition(self):
+        """Retrieves a project definition.
+
+        Returns:
+          ProjectDefinition: project definition.
+        """
+        project_definition = projects.ProjectDefinition("test")
+        project_definition.description_long = "Test project"
+        project_definition.description_short = "Test"
+        project_definition.homepage_url = "https://example.com"
+        project_definition.license = "Apache-2.0"
+        project_definition.maintainer = "Test <test@example.com>"
+        project_definition.rpm_dependencies = []
+        return project_definition
 
     def testGetBuildDefinition(self):
         """Tests the _GetBuildDefinition function."""
@@ -58,6 +118,23 @@ class RPMSpecFileGeneratorTest(test_lib.BaseTestCase):
 
         with self.assertRaises(ValueError):
             spec_file_generator._SplitRequires("Bogus")
+
+    def testGenerateVersion(self):
+        """Tests the version written by the Generate function."""
+        project_definition = self._GetProjectDefinition()
+
+        files = {
+            "PKG-INFO": "Metadata-Version: 2.4\nName: test\nVersion: 2026.2.25\n",
+            "test/__init__.py": '__version__ = "2026.02.25"\n',
+        }
+        lines = self._GenerateSpecFile(project_definition, files)
+        self.assertIn("Version: 2026.2.25", lines)
+        self.assertIn("Source0: %{name}-%{version}.tar.gz", lines)
+
+        # Test without PKG-INFO.
+        del files["PKG-INFO"]
+        lines = self._GenerateSpecFile(project_definition, files)
+        self.assertIn("Version: 2026.02.25", lines)
 
     # TODO: test RewriteSetupPyGeneratedFile function.
 
