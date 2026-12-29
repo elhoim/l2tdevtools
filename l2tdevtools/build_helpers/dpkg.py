@@ -819,6 +819,32 @@ class ConfigureMakeSourceDPKGBuildHelper(DPKGBuildHelper):
 class PybuildDPKGBuildHelperBase(DPKGBuildHelper):
     """Shared functionality for dh-pybuild build system dpkg build helpers."""
 
+    def _CheckArchitectureDependent(self, installroot_path):
+        """Checks if a project with shared objects is architecture dependent.
+
+        Args:
+          installroot_path (str): path of the directory the project was installed in.
+
+        Returns:
+          bool: False if the project contains a shared object (.so) but is not
+              defined as architecture dependent, True otherwise.
+        """
+        if self._project_definition.architecture_dependent:
+            return True
+
+        shared_objects = glob.glob(
+            os.path.join(installroot_path, "**", "*.so"), recursive=True
+        )
+        if not shared_objects:
+            return True
+
+        shared_object = os.path.relpath(min(shared_objects), installroot_path)
+        logging.warning(
+            f"Project: {self._project_definition.name:s} contains shared object: "
+            f"{shared_object:s} but architecture_dependent is not set."
+        )
+        return False
+
     def _DetermineBuildConfiguration(self, source_directory):
         """Determines the build configuration of a project that has setup.py.
 
@@ -854,6 +880,8 @@ class PybuildDPKGBuildHelperBase(DPKGBuildHelper):
             build_configuration = None
 
         else:
+            self._CheckArchitectureDependent(installroot_path)
+
             build_configuration = dpkg_files.DPKGBuildConfiguration()
 
             if os.path.exists(os.path.join(installroot_path, "usr", "bin")):

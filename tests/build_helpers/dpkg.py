@@ -93,6 +93,47 @@ class ConfigureMakeSourceDPKGBuildHelperTest(test_lib.BaseTestCase):
     # TODO: add tests for Clean
 
 
+class PybuildDPKGBuildHelperBaseTest(test_lib.BaseTestCase):
+    """Tests for the shared dh-pybuild build system functionality."""
+
+    # pylint: disable=protected-access
+
+    def testCheckArchitectureDependent(self):
+        """Tests the _CheckArchitectureDependent function."""
+        project_definition = projects.ProjectDefinition("test")
+        test_build_helper = dpkg.PybuildDPKGBuildHelperBase(
+            project_definition, os.getcwd(), {}
+        )
+
+        with test_lib.TempDirectory() as temp_directory:
+            module_path = os.path.join(temp_directory, "dist-packages", "test")
+            os.makedirs(module_path)
+
+            with open(
+                os.path.join(module_path, "__init__.py"), "w", encoding="utf-8"
+            ) as file_object:
+                file_object.write("")
+
+            with self.assertNoLogs(level="WARNING"):
+                result = test_build_helper._CheckArchitectureDependent(temp_directory)
+            self.assertTrue(result)
+
+            with open(os.path.join(module_path, "_test.abi3.so"), "wb") as file_object:
+                file_object.write(b"")
+
+            with self.assertLogs(level="WARNING") as log_context:
+                result = test_build_helper._CheckArchitectureDependent(temp_directory)
+            self.assertFalse(result)
+            self.assertEqual(len(log_context.output), 1)
+            self.assertIn("_test.abi3.so", log_context.output[0])
+            self.assertIn("architecture_dependent", log_context.output[0])
+
+            project_definition.architecture_dependent = True
+            with self.assertNoLogs(level="WARNING"):
+                result = test_build_helper._CheckArchitectureDependent(temp_directory)
+            self.assertTrue(result)
+
+
 class PybuildDPKGBuildHelperTest(test_lib.BaseTestCase):
     """Tests for the helper to build dpkg packages (.deb)."""
 
