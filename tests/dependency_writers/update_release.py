@@ -8,6 +8,7 @@ from l2tdevtools import dependencies
 from l2tdevtools import project_config
 from l2tdevtools.dependency_writers import update_release
 from tests import test_lib
+from tests.dependency_writers import test_lib as writers_test_lib
 
 
 class UpdateReleaseScriptWriterTest(test_lib.BaseTestCase):
@@ -89,6 +90,44 @@ class UpdateReleaseScriptWriterTest(test_lib.BaseTestCase):
                 file_content,
             )
             self.assertIn("tox -edocs\n", file_content)
+
+
+class UpdateReleaseScriptWriterSectionsTest(test_lib.BaseTestCase):
+    """Tests the project specific sections of the update_release.sh writer."""
+
+    def testWriteSections(self):
+        """Tests the Write function with different projects."""
+        file_content = writers_test_lib.WriteFile(
+            update_release.UpdateReleaseScriptWriter,
+            writers_test_lib.CreateProjectDefinition("plaso", maintainer=None),
+            paths=[
+                "config/dpkg/",
+                "utils/export_date_time_values.py",
+                "utils/check_unused_formatter_definitions.sh",
+                "utils/check_unused_timeliner_entries.sh",
+            ],
+        )
+        for text in (
+            "find utils -name '*.py' -exec",
+            "find plaso/scripts -name '*.py' -exec",
+            "plaso (${VERSION}-1) unstable",
+            " --   ${DPKG_DATE}\n",
+            "./utils/export_date_time_values.py > ",
+            "log2timeline.py --parsers list",
+            "\n./utils/check_unused_formatter_definitions.sh\n",
+            "\n./utils/check_unused_timeliner_entries.sh\n",
+        ):
+            self.assertIn(text, file_content)
+
+        self.assertNotIn("tox -edocs", file_content)
+
+        file_content = writers_test_lib.WriteFile(
+            update_release.UpdateReleaseScriptWriter,
+            writers_test_lib.CreateProjectDefinition("dfvfs"),
+        )
+        self.assertIn("./utils/export_supported_formats.py", file_content)
+        for text in ("config/dpkg", "find plaso", "log2timeline.py", "check_unused"):
+            self.assertNotIn(text, file_content)
 
 
 if __name__ == "__main__":

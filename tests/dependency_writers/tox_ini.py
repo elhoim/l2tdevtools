@@ -9,6 +9,7 @@ from l2tdevtools import project_config
 from l2tdevtools.dependency_writers import tox_ini
 from l2tdevtools.helpers import project
 from tests import test_lib
+from tests.dependency_writers import test_lib as writers_test_lib
 
 
 class ToxIniWriterTest(test_lib.BaseTestCase):
@@ -101,6 +102,48 @@ class ToxIniWriterTest(test_lib.BaseTestCase):
         self.assertIn(
             "[testenv:black]\nskip_install = True\npip_pre = True\n", file_content
         )
+
+
+class ToxIniWriterPathsTest(test_lib.BaseTestCase):
+    """Tests the paths that the tox.ini writer lints."""
+
+    def testWriteLintPaths(self):
+        """Tests the Write function with different project directories."""
+        file_content = writers_test_lib.WriteFile(
+            tox_ini.ToxIniWriter,
+            writers_test_lib.CreateProjectDefinition("winreg-kb"),
+            paths=[
+                "winregrc/data/a.yaml",
+                "data/a.yaml",
+                "test_data/a.yaml",
+                "tests/a.yaml",
+                "scripts/",
+                "tools/",
+                "docs/",
+            ],
+        )
+        self.assertIn(
+            "envlist = py3{10,11,12,13,14,15},black,coverage,docformatter,docs,"
+            "pylint,wheel,yamllint\n",
+            file_content,
+        )
+        self.assertIn(
+            "pylint --rcfile=.pylintrc scripts tests tools winregrc\n", file_content
+        )
+        self.assertIn(
+            "yamllint -c .yamllint.yaml data test_data tests winregrc\n", file_content
+        )
+        for environment in ("black", "docformatter", "docs", "pylint", "yamllint"):
+            self.assertIn(f"[testenv:{environment:s}]\n", file_content)
+
+        # The l2tdevtools project does not lint YAML files.
+        file_content = writers_test_lib.WriteFile(
+            tox_ini.ToxIniWriter,
+            writers_test_lib.CreateProjectDefinition("l2tdevtools"),
+            paths=["data/a.yaml"],
+        )
+        self.assertNotIn("yamllint", file_content)
+        self.assertNotIn("[testenv:docs]", file_content)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,9 @@ import unittest
 
 from l2tdevtools import projects
 from l2tdevtools.build_helpers import factory
+from l2tdevtools.build_helpers import rpm
+from l2tdevtools.build_helpers import source
+from l2tdevtools.build_helpers import wheel
 
 from tests import test_lib
 
@@ -36,6 +39,22 @@ class BuildHelperFactoryTest(test_lib.BaseTestCase):
             project_definition, "bogus", l2tdevtools_path, {}
         )
         self.assertIsNone(build_helper)
+
+        for build_system, build_target, expected_class in (
+            ("configure_make", "source", source.ConfigureMakeSourceBuildHelper),
+            ("configure_make", "rpm", rpm.ConfigureMakeRPMBuildHelper),
+            ("setup_py", "source", source.SetupPySourceBuildHelper),
+            ("flit", "wheel", wheel.BuildWheelBuildHelper),
+            ("hatchling", "srpm", rpm.PyprojectSRPMBuildHelper),
+            ("poetry", "rpm", rpm.PyprojectRPMBuildHelper),
+            ("scikit", "wheel", wheel.BuildWheelBuildHelper),
+            ("setuptools", "wheel", wheel.BuildWheelBuildHelper),
+        ):
+            project_definition.build_system = build_system
+            build_helper = factory.BuildHelperFactory.NewBuildHelper(
+                project_definition, build_target, l2tdevtools_path, {}
+            )
+            self.assertIs(type(build_helper), expected_class)
 
 
 if __name__ == "__main__":

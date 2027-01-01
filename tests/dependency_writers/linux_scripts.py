@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the GIFT PPA script writer."""
 
+import os
 import unittest
 
 from l2tdevtools import dependencies
@@ -8,6 +9,7 @@ from l2tdevtools import projects
 from l2tdevtools.dependency_writers import linux_scripts
 
 from tests import test_lib
+from tests.dependency_writers import test_lib as writers_test_lib
 
 
 class UbuntuInstallationScriptWriterTest(test_lib.BaseTestCase):
@@ -111,7 +113,65 @@ class UbuntuInstallationScriptWriterTest(test_lib.BaseTestCase):
         debug_dependencies = test_writer._GetDPKGDebugDependencies(python_dependencies)
         self.assertEqual(debug_dependencies, expected_debug_dependencies)
 
-    # TODO: Add test for the Write method.
+
+class UbuntuInstallationScriptWriterWriteTest(test_lib.BaseTestCase):
+    """Tests the Write function of the installation script writer."""
+
+    # pylint: disable=protected-access
+
+    def testWrite(self):
+        """Tests the Write function."""
+        dependencies_data = (
+            "[libbde]\ndpkg_name: libbde-python3\n[a]\ndpkg_name: python3-a\n"
+        )
+
+        for project_name, development_dependencies in (
+            ("dfvfs", 'DEVELOPMENT_DEPENDENCIES="pylint";'),
+            (
+                "plaso",
+                'DEVELOPMENT_DEPENDENCIES="pylint\n'
+                '                          python-sphinx";',
+            ),
+        ):
+            file_content = writers_test_lib.WriteFile(
+                linux_scripts.UbuntuInstallationScriptWriter,
+                writers_test_lib.CreateProjectDefinition(project_name),
+                dependencies_data=dependencies_data,
+                output_path=os.path.join(
+                    "config", "linux", f"ubuntu_install_{project_name:s}.sh"
+                ),
+            )
+            self.assertIn(development_dependencies, file_content)
+            self.assertIn(
+                'PYTHON_DEPENDENCIES="libbde-python3\n'
+                '                     python3-a";',
+                file_content,
+            )
+            self.assertIn(
+                'DEBUG_DEPENDENCIES="libbde-dbg\n'
+                '                    libbde-python3-dbg";',
+                file_content,
+            )
+            self.assertIn('TEST_DEPENDENCIES="python3-setuptools";', file_content)
+
+    def testGetDPKGDebugDependenciesOtherPackages(self):
+        """Tests _GetDPKGDebugDependencies with packages without debug packages."""
+        writer = linux_scripts.UbuntuInstallationScriptWriter("", None, None)
+
+        debug_dependencies = writer._GetDPKGDebugDependencies(["liba", "b-python3"])
+        self.assertEqual(debug_dependencies, [])
+
+    def testFormatEmptyDependencies(self):
+        """Tests the format functions without dependencies."""
+        writer = linux_scripts.UbuntuInstallationScriptWriter("", None, None)
+
+        for method in (
+            writer._FormatDPKGDebugDependencies,
+            writer._FormatDPKGDevelopmentDependencies,
+            writer._FormatDPKGPythonDependencies,
+            writer._FormatDPKGTestDependencies,
+        ):
+            self.assertEqual(method([]), "")
 
 
 if __name__ == "__main__":

@@ -32,8 +32,6 @@ class DependencyFileWriterTest(test_lib.BaseTestCase):
             "/fake/l2tdevtools/", project_definition, dependency_helper
         )
 
-    # TODO: add tests for _GenerateFromTemplate.
-
     def testGetDPKGPythonDependencies(self):
         """Tests the _GetDPKGPythonDependencies function."""
         test_writer = self._CreateTestWriter()
@@ -97,7 +95,30 @@ class DependencyFileWriterTest(test_lib.BaseTestCase):
         test_dependencies = test_writer._GetRPMTestDependencies(python_dependencies)
         self.assertEqual(test_dependencies, expected_test_dependencies)
 
-    # TODO: add tests for _ReadTemplateFile.
+
+class DependencyFileWriterTemplateTest(test_lib.BaseTestCase):
+    """Tests the template handling of the dependency file writers."""
+
+    # pylint: disable=protected-access
+
+    def testGenerateFromTemplate(self):
+        """Tests the _GenerateFromTemplate and _ReadTemplateFile functions."""
+        writer = interface.DependencyFileWriter("", None, None)
+
+        with test_lib.TempWorkingDirectory():
+            test_lib.CreateTestFile("template", "${name}$$")
+            result = writer._GenerateFromTemplate("template", {"name": "test"})
+            self.assertEqual(result, "test$")
+
+            # A missing variable and an invalid placeholder.
+            with self.assertRaises(RuntimeError):
+                writer._GenerateFromTemplate("template", {})
+
+            test_lib.CreateTestFile("template", "$(")
+            with self.assertRaises(RuntimeError):
+                writer._GenerateFromTemplate("template", {})
+
+        self.assertIsNone(writer.Write())
 
 
 if __name__ == "__main__":
