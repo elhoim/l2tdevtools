@@ -37,8 +37,8 @@ class ProjectHelperTest(test_lib.BaseTestCase):
         helper = project.ProjectHelper("dfvfs")
 
         with test_lib.TempWorkingDirectory():
-            test_lib.CreateTestFile("file", b"caf\xc3\xa9")
-            self.assertEqual(helper._ReadFileContents("file"), "caf\u00e9")
+            test_lib.CreateTestFile("file", b"\xc3\xa9t\xc3\xa9")
+            self.assertEqual(helper._ReadFileContents("file"), "\u00e9t\u00e9")
 
             with self.assertLogs(level=logging.ERROR):
                 self.assertIsNone(helper._ReadFileContents("bogus"))

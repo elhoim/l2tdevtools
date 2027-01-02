@@ -298,11 +298,13 @@ class RPMSpecFileGeneratorTest(test_lib.BaseTestCase):
             self.assertEqual(definition, "")
 
             test_lib.CreateTestFile("README.md")
-            test_lib.CreateTestFile("CHANGES.txt")
+            # Use names of which no case variant is supported, since the file system
+            # can be case-insensitive.
+            test_lib.CreateTestFile("CHANGES")
             definition = spec_file_generator._GetDocumentationFilesDefinition(
                 temp_directory
             )
-            self.assertEqual(definition, "%doc CHANGES.txt README.md\n")
+            self.assertEqual(definition, "%doc CHANGES README.md\n")
 
     def testGetInstallDefinition(self):
         """Tests the _GetInstallDefinition function."""

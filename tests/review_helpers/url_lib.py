@@ -40,11 +40,11 @@ class URLLibHelperTest(test_lib.BaseTestCase):
             self.assertEqual(request.get_method(), "GET")
 
         url_request = test_lib.TestURLRequest()
-        self._Request(url_request, post_data="caf\u00e9")
+        self._Request(url_request, post_data="\u00e9t\u00e9")
 
         request = url_request.requests[0]
         self.assertEqual(request.get_method(), "POST")
-        self.assertEqual(request.data, b"caf\xc3\xa9")
+        self.assertEqual(request.data, b"\xc3\xa9t\xc3\xa9")
 
     def testRequestFailures(self):
         """Tests the Request function with failing requests."""

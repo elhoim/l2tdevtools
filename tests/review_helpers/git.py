@@ -12,6 +12,32 @@ from tests.review_helpers import test_lib as review_test_lib
 _REPO_URL = "https://github.com/log2timeline/test.git"
 
 
+class _TestGitHelper(git.GitHelper):
+    """Git helper that does not run commands."""
+
+    def __init__(self, command_runner, *args):
+        """Initializes a git helper.
+
+        Args:
+          command_runner (TestCommandRunner): command runner.
+          args (list[object]): arguments of the base class.
+        """
+        super().__init__(*args)
+        self._command_runner = command_runner
+
+    def RunCommand(self, command):
+        """Records a command.
+
+        Args:
+          command (str): command to run.
+
+        Returns:
+          tuple[int, str, str]: exit code, output that was written to stdout
+              and stderr.
+        """
+        return self._command_runner.RunCommand(command)
+
+
 def _CreateHelper(outputs=None, exit_codes=None):
     """Creates a git helper that does not run commands.
 
@@ -22,10 +48,8 @@ def _CreateHelper(outputs=None, exit_codes=None):
     Returns:
       tuple[GitHelper, TestCommandRunner]: git helper and command runner.
     """
-    helper = git.GitHelper(_REPO_URL)
     runner = review_test_lib.TestCommandRunner(outputs=outputs, exit_codes=exit_codes)
-    helper.RunCommand = runner.RunCommand
-    return helper, runner
+    return _TestGitHelper(runner, _REPO_URL), runner
 
 
 class GitHelperTest(test_lib.BaseTestCase):

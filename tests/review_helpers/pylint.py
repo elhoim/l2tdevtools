@@ -13,6 +13,32 @@ from tests.build_helpers import test_lib as build_test_lib
 from tests.review_helpers import test_lib as review_test_lib
 
 
+class _TestPylintHelper(pylint.PylintHelper):
+    """Pylint helper that does not run commands."""
+
+    def __init__(self, command_runner, *args):
+        """Initializes a pylint helper.
+
+        Args:
+          command_runner (TestCommandRunner): command runner.
+          args (list[object]): arguments of the base class.
+        """
+        super().__init__(*args)
+        self._command_runner = command_runner
+
+    def RunCommand(self, command):
+        """Records a command.
+
+        Args:
+          command (str): command to run.
+
+        Returns:
+          tuple[int, str, str]: exit code, output that was written to stdout
+              and stderr.
+        """
+        return self._command_runner.RunCommand(command)
+
+
 def _CreateHelper(version_output="pylint 4.0.1\n", exit_code=0):
     """Creates a pylint helper with a fixed pylint version.
 
@@ -23,13 +49,11 @@ def _CreateHelper(version_output="pylint 4.0.1\n", exit_code=0):
     Returns:
       PylintHelper: pylint helper.
     """
-    helper = pylint.PylintHelper()
     runner = review_test_lib.TestCommandRunner(
         outputs={"pylint --version": version_output},
         exit_codes={"pylint --version": exit_code},
     )
-    helper.RunCommand = runner.RunCommand
-    return helper
+    return _TestPylintHelper(runner)
 
 
 class PylintHelperTest(test_lib.BaseTestCase):

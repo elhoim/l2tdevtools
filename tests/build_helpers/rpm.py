@@ -91,6 +91,7 @@ class BaseRPMBuildHelperTest(test_lib.BaseTestCase):
             spec_path = os.path.join("SPECS", "test.spec")
             self.assertEqual(
                 test_subprocess.commands,
+                # typos:ignore
                 [f"rpmbuild -ba {spec_path:s} > build.log 2>&1"],
             )
             self.assertEqual(working_directories, [build_helper.rpmbuild_path])

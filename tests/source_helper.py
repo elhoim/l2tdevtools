@@ -494,7 +494,7 @@ class SourcePackageHelperTest(test_lib.BaseTestCase):
                 """
                 return [
                     TestTarInfo(b"\xff"),
-                    TestTarInfo(b"test-1.0/caf\xc3\xa9"),
+                    TestTarInfo(b"test-1.0/\xc3\xa9t\xc3\xa9"),
                 ]
 
         class TestTarModule:
@@ -518,7 +518,7 @@ class SourcePackageHelperTest(test_lib.BaseTestCase):
                     result = source_helper_object._CreateFromTar("test.tar")
 
         self.assertEqual(result, "test-1.0")
-        self.assertEqual(extracted, [b"test-1.0/caf\xc3\xa9"])
+        self.assertEqual(extracted, [b"test-1.0/\xc3\xa9t\xc3\xa9"])
         self.assertIn("Unable to decode filename", logs.output[0])
 
 

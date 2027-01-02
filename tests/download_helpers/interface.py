@@ -56,17 +56,17 @@ class DownloadHelperOfflineTest(test_lib.BaseTestCase):
     def testDownloadPageContent(self):
         """Tests the DownloadPageContent function."""
         download_helper = interface.DownloadHelper(self._URL)
-        url_request = test_lib.TestURLRequest(data=b"caf\xc3\xa9")
+        url_request = test_lib.TestURLRequest(data=b"\xc3\xa9t\xc3\xa9")
 
         with test_lib.ReplaceAttribute(interface, "urllib_request", url_request):
             self.assertIsNone(download_helper.DownloadPageContent(""))
 
             for _ in range(2):
                 page_content = download_helper.DownloadPageContent(self._URL)
-                self.assertEqual(page_content, "caf\u00e9")
+                self.assertEqual(page_content, "\u00e9t\u00e9")
 
             page_content = download_helper.DownloadPageContent("other", encoding=None)
-            self.assertEqual(page_content, b"caf\xc3\xa9")
+            self.assertEqual(page_content, b"\xc3\xa9t\xc3\xa9")
 
         self.assertEqual(url_request.requests, [self._URL, "other"])
 
