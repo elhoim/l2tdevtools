@@ -8,6 +8,7 @@ from l2tdevtools import projects
 from l2tdevtools.dependency_writers import gift_ppa
 
 from tests import test_lib
+from tests.dependency_writers import test_lib as writers_test_lib
 
 
 class GIFTPPAInstallScriptWriterTest(test_lib.BaseTestCase):
@@ -111,7 +112,55 @@ class GIFTPPAInstallScriptWriterTest(test_lib.BaseTestCase):
         debug_dependencies = test_writer._GetDPKGDebugDependencies(python_dependencies)
         self.assertEqual(debug_dependencies, expected_debug_dependencies)
 
-    # TODO: Add test for the Write method.
+
+class GIFTPPAInstallScriptWriterWriteTest(test_lib.BaseTestCase):
+    """Tests the Write function of the installation script writer."""
+
+    # pylint: disable=protected-access
+
+    def testWrite(self):
+        """Tests the Write function."""
+        file_content = writers_test_lib.WriteFile(
+            gift_ppa.GIFTPPAInstallScriptWriter,
+            writers_test_lib.CreateProjectDefinition("plaso"),
+            dependencies_data="[libbde]\ndpkg_name: libbde-python3\n",
+        )
+        self.assertTrue(
+            file_content.endswith("./config/linux/ubuntu_install_plaso.sh $1\n")
+        )
+
+    def testFormatDependencies(self):
+        """Tests the format functions with multiple dependencies."""
+        writer = gift_ppa.GIFTPPAInstallScriptWriter("", None, None)
+
+        debug_dependencies = writer._GetDPKGDebugDependencies(
+            ["liba", "b-python3", "libbde-python3", "python3-a"]
+        )
+        self.assertEqual(debug_dependencies, ["libbde-dbg", "libbde-python3-dbg"])
+
+        for method, variable_name, indentation in (
+            (writer._FormatDPKGDebugDependencies, "DEBUG_DEPENDENCIES", 20),
+            (writer._FormatDPKGDevelopmentDependencies, "DEVELOPMENT_DEPENDENCIES", 26),
+            (writer._FormatDPKGPythonDependencies, "PYTHON_DEPENDENCIES", 21),
+            (writer._FormatDPKGTestDependencies, "TEST_DEPENDENCIES", 19),
+        ):
+            padding = " " * indentation
+            self.assertEqual(
+                method(["b", "c", "a"]),
+                f'{variable_name:s}="a\n{padding:s}b\n{padding:s}c";',
+            )
+
+    def testFormatEmptyDependencies(self):
+        """Tests the format functions without dependencies."""
+        writer = gift_ppa.GIFTPPAInstallScriptWriter("", None, None)
+
+        for method in (
+            writer._FormatDPKGDebugDependencies,
+            writer._FormatDPKGDevelopmentDependencies,
+            writer._FormatDPKGPythonDependencies,
+            writer._FormatDPKGTestDependencies,
+        ):
+            self.assertEqual(method([]), "")
 
 
 if __name__ == "__main__":

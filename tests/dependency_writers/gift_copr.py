@@ -8,6 +8,7 @@ from l2tdevtools import projects
 from l2tdevtools.dependency_writers import gift_copr
 
 from tests import test_lib
+from tests.dependency_writers import test_lib as writers_test_lib
 
 
 class GIFTCOPRInstallTest(test_lib.BaseTestCase):
@@ -112,7 +113,59 @@ class GIFTCOPRInstallTest(test_lib.BaseTestCase):
         debug_dependencies = test_writer._GetRPMDebugDependencies(python_dependencies)
         self.assertEqual(debug_dependencies, expected_debug_dependencies)
 
-    # TODO: Add tests for the Write method.
+
+class GIFTCOPRInstallScriptWriteTest(test_lib.BaseTestCase):
+    """Tests the Write function of the GIFT COPR installation script writer."""
+
+    # pylint: disable=protected-access
+
+    def testWrite(self):
+        """Tests the Write function."""
+        dependencies_data = "[libbde]\nrpm_name: libbde-python3\n[a]\n"
+
+        for project_name, development_dependencies in (
+            ("dfvfs", 'DEVELOPMENT_DEPENDENCIES="pylint";'),
+            (
+                "plaso",
+                'DEVELOPMENT_DEPENDENCIES="pylint\n'
+                '                          python-sphinx";',
+            ),
+        ):
+            file_content = writers_test_lib.WriteFile(
+                gift_copr.GIFTCOPRInstallScriptWriter,
+                writers_test_lib.CreateProjectDefinition(project_name),
+                dependencies_data=dependencies_data,
+            )
+            self.assertIn(development_dependencies, file_content)
+            self.assertIn(
+                'PYTHON3_DEPENDENCIES="a\n                      libbde-python3";',
+                file_content,
+            )
+            self.assertIn(
+                'DEBUG_DEPENDENCIES="libbde-debuginfo\n'
+                '                    libbde-python3-debuginfo";',
+                file_content,
+            )
+            self.assertIn('TEST_DEPENDENCIES="python3-setuptools";', file_content)
+
+    def testGetRPMDebugDependenciesOtherPackages(self):
+        """Tests _GetRPMDebugDependencies with packages without debug packages."""
+        writer = gift_copr.GIFTCOPRInstallScriptWriter("", None, None)
+
+        debug_dependencies = writer._GetRPMDebugDependencies(["liba", "b-python3"])
+        self.assertEqual(debug_dependencies, [])
+
+    def testFormatEmptyDependencies(self):
+        """Tests the format functions without dependencies."""
+        writer = gift_copr.GIFTCOPRInstallScriptWriter("", None, None)
+
+        for method in (
+            writer._FormatRPMDebugDependencies,
+            writer._FormatRPMDevelopmentDependencies,
+            writer._FormatRPMPythonDependencies,
+            writer._FormatRPMTestDependencies,
+        ):
+            self.assertEqual(method([]), "")
 
 
 if __name__ == "__main__":

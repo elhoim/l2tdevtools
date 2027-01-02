@@ -10,6 +10,7 @@ from l2tdevtools.dependency_writers import dpkg
 from l2tdevtools.helpers import project
 
 from tests import test_lib
+from tests.dependency_writers import test_lib as writers_test_lib
 
 
 class DPKGCompatWriterTest(test_lib.BaseTestCase):
@@ -30,8 +31,6 @@ class DPKGCompatWriterTest(test_lib.BaseTestCase):
             l2tdevtools_path, project_definition, dependency_helper
         )
         self.assertIsNotNone(writer)
-
-    # TODO: Add test for the Write method.
 
 
 class DPKGControlWriterTest(test_lib.BaseTestCase):
@@ -150,6 +149,70 @@ class DPKGControlWriterTest(test_lib.BaseTestCase):
             file_content,
         )
         self.assertNotIn("Recommends:", file_content)
+
+
+class DPKGWritersWriteTest(test_lib.BaseTestCase):
+    """Tests the Write functions of the dpkg writers."""
+
+    def testWriteCompat(self):
+        """Tests the Write function of the compat writer."""
+        file_content = writers_test_lib.WriteFile(
+            dpkg.DPKGCompatWriter, writers_test_lib.CreateProjectDefinition("test")
+        )
+        self.assertEqual(file_content, "9\n")
+
+    def testWriteControlKnowledgeBase(self):
+        """Tests the Write function of the control writer of a knowledge base."""
+        project_definition = writers_test_lib.CreateProjectDefinition(
+            "winreg-kb",
+            name_description="Windows Registry knowledge base (winreg-kb)",
+        )
+        file_content = writers_test_lib.WriteFile(
+            dpkg.DPKGControlWriter, project_definition, paths=["scripts/"]
+        )
+        self.assertIn(
+            "Package: python3-winregrc\nArchitecture: all\n"
+            "Depends: ${misc:Depends}\n"
+            "Description: Python 3 module of Windows Registry resources "
+            "(winregrc)\n",
+            file_content,
+        )
+        self.assertIn(
+            "Package: winreg-kb-tools\n",
+            file_content,
+        )
+        self.assertIn(
+            "Description: Tools for Windows Registry knowledge base (winreg-kb)\n"
+            " Winreg-kb is a project to build a Windows Registry knowledge base.",
+            file_content,
+        )
+
+    def testWriteControlWithDataPackage(self):
+        """Tests the Write function of the control writer with a data package."""
+        project_definition = writers_test_lib.CreateProjectDefinition("plaso")
+        file_content = writers_test_lib.WriteFile(
+            dpkg.DPKGControlWriter, project_definition
+        )
+        self.assertTrue(file_content.startswith("Source: plaso\n"))
+        self.assertIn("Package: plaso-data\n", file_content)
+        self.assertIn(
+            "Depends: plaso-data (>= ${binary:Version}), ${misc:Depends}\n",
+            file_content,
+        )
+        self.assertNotIn("Package: plaso-tools", file_content)
+
+    def testWriteRules(self):
+        """Tests the Write function of the rules writer."""
+        for project_name, has_data in (("dfvfs", False), ("artifacts", True)):
+            file_content = writers_test_lib.WriteFile(
+                dpkg.DPKGRulesWriter,
+                writers_test_lib.CreateProjectDefinition(project_name),
+            )
+            self.assertTrue(file_content.startswith("#!/usr/bin/make -f\n"))
+            self.assertEqual(
+                "mkdir -p debian/tmp/usr/share/artifacts\n" in file_content, has_data
+            )
+            self.assertEqual("-exec mv {} {}.py" in file_content, has_data)
 
 
 if __name__ == "__main__":
